@@ -1,0 +1,18 @@
+{
+    "env": {
+        "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1",
+        "CLAUDE_CODE_SUBAGENT_MODEL": "claude-sonnet-4-6"
+    },
+    "allowedTools": [
+        "Read",
+        "Write",
+        "Edit",
+        "Bash(dotnet:*)",
+        "Bash(flutter:*)",
+        "Bash(npm:*)",
+        "Task"
+    ]
+}
+// Task é OBRIGATÓRIO para subagentes
+// funcionarem — sem ele, nenhum agente
+// consegue ser invocado.

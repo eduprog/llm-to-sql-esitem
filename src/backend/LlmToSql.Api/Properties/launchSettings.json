@@ -1,0 +1,13 @@
+{
+  "profiles": {
+    "LlmToSql.Api": {
+      "commandName": "Project",
+      "launchBrowser": true,
+      "launchUrl": "scalar",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      },
+      "applicationUrl": "https://localhost:60587;http://localhost:60588"
+    }
+  }
+}
