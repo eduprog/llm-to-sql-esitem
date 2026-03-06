@@ -1,122 +1,188 @@
 <script setup lang="ts">
+/**
+ * ChatMessage — Exibe uma mensagem do chat em um dos quatro estados:
+ * user, loading, error, assistant.
+ *
+ * Corrigido: UDropdownMenu usa API do Nuxt UI v3 com items como array de arrays
+ * de objetos com onSelect(). UCard sem slot #footer.
+ */
 import { marked } from 'marked'
 import type { ChatMessage, ExportFormat } from '~/types'
 
 const props = defineProps<{ message: ChatMessage }>()
 const emit = defineEmits<{ download: [id: string, format: ExportFormat] }>()
 
+// Controla visibilidade do bloco SQL
 const sqlVisible = ref(false)
+// Feedback visual ao copiar SQL
+const copied = ref(false)
 
+// Renderiza o conteúdo markdown em HTML
 const renderedContent = computed(() =>
-  props.message.content ? marked.parse(props.message.content) as string : ''
+  props.message.content ? (marked.parse(props.message.content) as string) : ''
 )
 
+// Horário formatado da mensagem
 const formattedTime = computed(() =>
-  props.message.timestamp.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+  props.message.timestamp.toLocaleTimeString('pt-BR', {
+    hour: '2-digit',
+    minute: '2-digit'
+  })
 )
 
-const exportItems = [
+// Itens do dropdown de exportação — API correta do Nuxt UI v3:
+// array de arrays; cada item tem label, icon e onSelect como função
+const exportItems = computed(() => [
   [
-    { label: 'Baixar PDF', icon: 'i-heroicons-document-arrow-down', value: 'pdf' as ExportFormat },
-    { label: 'Baixar HTML', icon: 'i-heroicons-code-bracket', value: 'html' as ExportFormat },
-    { label: 'Baixar Markdown', icon: 'i-heroicons-document-text', value: 'markdown' as ExportFormat }
+    {
+      label: 'Baixar PDF',
+      icon: 'i-heroicons-document-arrow-down',
+      onSelect: () => handleDownload('pdf')
+    },
+    {
+      label: 'Baixar HTML',
+      icon: 'i-heroicons-code-bracket',
+      onSelect: () => handleDownload('html')
+    },
+    {
+      label: 'Baixar Markdown',
+      icon: 'i-heroicons-document-text',
+      onSelect: () => handleDownload('markdown')
+    }
   ]
-]
+])
 
 function handleDownload(format: ExportFormat) {
   if (props.message.queryResponse?.id) {
     emit('download', props.message.queryResponse.id, format)
   }
 }
+
+async function copySql() {
+  if (!props.message.queryResponse?.generatedSql) return
+  await navigator.clipboard.writeText(props.message.queryResponse.generatedSql)
+  copied.value = true
+  setTimeout(() => {
+    copied.value = false
+  }, 2000)
+}
 </script>
 
 <template>
-  <!-- Mensagem do usuário -->
-  <div v-if="message.role === 'user'" class="flex justify-end mb-4">
-    <div class="max-w-[78%]">
-      <div class="bg-primary text-white rounded-2xl rounded-tr-sm px-4 py-3 shadow-sm">
+  <!-- ======================== MENSAGEM DO USUÁRIO ======================== -->
+  <div v-if="message.role === 'user'" class="flex justify-end mb-5">
+    <div class="max-w-[75%]">
+      <!-- Bolha alinhada à direita, canto superior direito reto (rounded-tr-sm) -->
+      <div class="bg-primary-500 text-white rounded-2xl rounded-tr-sm px-4 py-3 shadow-sm">
         <p class="text-sm leading-relaxed whitespace-pre-wrap">{{ message.content }}</p>
       </div>
-      <p class="text-right text-xs text-gray-400 mt-1 pr-1">{{ formattedTime }}</p>
+      <p class="text-right text-xs text-gray-400 dark:text-gray-500 mt-1 pr-1">
+        {{ formattedTime }}
+      </p>
     </div>
   </div>
 
-  <!-- Loading skeleton -->
-  <div v-else-if="message.loading" class="flex items-start gap-3 mb-4">
-    <div class="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0 mt-1">
-      <UIcon name="i-heroicons-cpu-chip" class="text-primary w-4 h-4" />
+  <!-- ======================== LOADING SKELETON ======================== -->
+  <div v-else-if="message.loading" class="flex items-start gap-3 mb-5">
+    <!-- Avatar do assistente -->
+    <div
+      class="w-8 h-8 rounded-full bg-primary-100 dark:bg-primary-900/40 flex items-center justify-center flex-shrink-0 mt-1"
+      aria-hidden="true"
+    >
+      <UIcon name="i-heroicons-cpu-chip" class="w-4 h-4 text-primary-500" />
     </div>
-    <div class="flex-1 max-w-[78%]">
-      <UCard class="p-0">
-        <div class="p-4 space-y-2">
-          <USkeleton class="h-4 w-3/4" />
-          <USkeleton class="h-4 w-full" />
-          <USkeleton class="h-4 w-5/6" />
-          <USkeleton class="h-4 w-2/3" />
-        </div>
-      </UCard>
-      <p class="text-xs text-gray-400 mt-1 pl-1">Analisando e gerando resposta...</p>
+
+    <div class="flex-1 max-w-[75%]">
+      <!-- Card skeleton -->
+      <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl p-4 shadow-sm space-y-2.5">
+        <USkeleton class="h-3.5 w-3/4 rounded" />
+        <USkeleton class="h-3.5 w-full rounded" />
+        <USkeleton class="h-3.5 w-5/6 rounded" />
+        <USkeleton class="h-3.5 w-2/3 rounded" />
+      </div>
+      <p class="text-xs text-gray-400 dark:text-gray-500 mt-1.5 pl-1 flex items-center gap-1">
+        <UIcon name="i-lucide-loader-circle" class="w-3 h-3 animate-spin" />
+        Gerando resposta...
+      </p>
     </div>
   </div>
 
-  <!-- Mensagem de erro -->
-  <div v-else-if="message.role === 'error'" class="flex items-start gap-3 mb-4">
-    <div class="w-8 h-8 rounded-full bg-red-100 flex items-center justify-center flex-shrink-0 mt-1">
-      <UIcon name="i-heroicons-exclamation-triangle" class="text-red-500 w-4 h-4" />
+  <!-- ======================== MENSAGEM DE ERRO ======================== -->
+  <div v-else-if="message.role === 'error'" class="flex items-start gap-3 mb-5">
+    <!-- Avatar vermelho -->
+    <div
+      class="w-8 h-8 rounded-full bg-red-100 dark:bg-red-900/40 flex items-center justify-center flex-shrink-0 mt-1"
+      aria-hidden="true"
+    >
+      <UIcon name="i-heroicons-exclamation-triangle" class="w-4 h-4 text-red-500" />
     </div>
-    <div class="flex-1 max-w-[78%]">
+
+    <div class="flex-1 max-w-[75%]">
+      <!-- UAlert vermelho com a mensagem do ProblemDetails -->
       <UAlert
         icon="i-heroicons-exclamation-circle"
-        color="red"
+        color="error"
         variant="soft"
-        :description="message.content"
         title="Erro ao processar consulta"
+        :description="message.content"
       />
-      <p class="text-xs text-gray-400 mt-1 pl-1">{{ formattedTime }}</p>
+      <p class="text-xs text-gray-400 dark:text-gray-500 mt-1.5 pl-1">
+        {{ formattedTime }}
+      </p>
     </div>
   </div>
 
-  <!-- Resposta do assistente -->
-  <div v-else class="flex items-start gap-3 mb-4">
-    <div class="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0 mt-1">
-      <UIcon name="i-heroicons-cpu-chip" class="text-primary w-4 h-4" />
+  <!-- ======================== RESPOSTA DO ASSISTENTE ======================== -->
+  <div v-else class="flex items-start gap-3 mb-5">
+    <!-- Avatar do assistente -->
+    <div
+      class="w-8 h-8 rounded-full bg-primary-100 dark:bg-primary-900/40 flex items-center justify-center flex-shrink-0 mt-1"
+      aria-hidden="true"
+    >
+      <UIcon name="i-heroicons-cpu-chip" class="w-4 h-4 text-primary-500" />
     </div>
-    <div class="flex-1 max-w-[78%]">
-      <UCard>
-        <!-- Resposta em linguagem natural (renderizada como Markdown) -->
-        <div
-          class="prose prose-sm max-w-none dark:prose-invert prose-p:my-2 prose-headings:my-3 prose-table:text-xs"
-          v-html="renderedContent"
-        />
 
-        <!-- Rodapé com SQL e ações -->
-        <template #footer>
+    <div class="flex-1 max-w-[75%]">
+      <!-- Card de resposta — sem slot #footer no Nuxt UI v3 -->
+      <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl shadow-sm overflow-hidden">
+        <!-- Corpo: markdown renderizado -->
+        <div class="px-4 pt-4 pb-3">
+          <div
+            class="prose prose-sm max-w-none dark:prose-invert prose-p:my-1.5 prose-headings:my-2 prose-table:text-xs"
+            v-html="renderedContent"
+          />
+        </div>
+
+        <!-- Rodapé com ações — div comum, sem slot #footer -->
+        <div
+          v-if="message.queryResponse"
+          class="border-t border-gray-100 dark:border-gray-700 px-4 py-2.5"
+        >
           <div class="flex items-center justify-between flex-wrap gap-2">
+            <!-- Lado esquerdo: badge de tempo + botão Ver SQL -->
             <div class="flex items-center gap-2">
               <UBadge
-                v-if="message.queryResponse"
-                color="gray"
+                color="neutral"
                 variant="soft"
                 size="xs"
                 :label="`${message.queryResponse.executionTimeMs}ms`"
                 icon="i-heroicons-clock"
               />
               <UButton
-                v-if="message.queryResponse?.generatedSql"
+                v-if="message.queryResponse.generatedSql"
                 size="xs"
                 variant="ghost"
-                color="gray"
+                color="neutral"
                 :icon="sqlVisible ? 'i-heroicons-eye-slash' : 'i-heroicons-code-bracket'"
                 :label="sqlVisible ? 'Ocultar SQL' : 'Ver SQL'"
                 @click="sqlVisible = !sqlVisible"
               />
             </div>
 
-            <!-- Dropdown de exportação -->
+            <!-- Lado direito: dropdown de exportação (API correta Nuxt UI v3) -->
             <UDropdownMenu
-              v-if="message.queryResponse?.id"
+              v-if="message.queryResponse.id"
               :items="exportItems"
-              @select="(item: any) => handleDownload(item.value)"
             >
               <UButton
                 size="xs"
@@ -129,36 +195,46 @@ function handleDownload(format: ExportFormat) {
             </UDropdownMenu>
           </div>
 
-          <!-- SQL expandível -->
+          <!-- Bloco SQL expansível com syntax highlighting -->
           <Transition name="slide-down">
-            <div v-if="sqlVisible && message.queryResponse?.generatedSql" class="mt-3">
-              <div class="bg-gray-900 rounded-lg overflow-hidden">
-                <div class="flex items-center justify-between px-3 py-2 bg-gray-800">
+            <div
+              v-if="sqlVisible && message.queryResponse.generatedSql"
+              class="mt-3 rounded-lg overflow-hidden border border-gray-700"
+            >
+              <!-- Barra do bloco SQL -->
+              <div class="flex items-center justify-between px-3 py-2 bg-gray-800">
+                <div class="flex items-center gap-1.5">
+                  <UIcon name="i-heroicons-code-bracket" class="w-3.5 h-3.5 text-gray-400" />
                   <span class="text-xs text-gray-400 font-mono">SQL Gerado</span>
-                  <UButton
-                    size="xs"
-                    variant="ghost"
-                    color="gray"
-                    icon="i-heroicons-clipboard"
-                    label="Copiar"
-                    @click="() => navigator.clipboard.writeText(message.queryResponse!.generatedSql)"
-                  />
                 </div>
-                <pre class="p-3 text-xs text-green-400 font-mono overflow-x-auto whitespace-pre-wrap">{{ message.queryResponse.generatedSql }}</pre>
+                <UButton
+                  size="xs"
+                  variant="ghost"
+                  color="neutral"
+                  :icon="copied ? 'i-heroicons-check' : 'i-heroicons-clipboard'"
+                  :label="copied ? 'Copiado!' : 'Copiar'"
+                  @click="copySql"
+                />
               </div>
+              <!-- Código SQL -->
+              <pre class="bg-gray-900 p-4 text-xs text-green-400 font-mono overflow-x-auto leading-relaxed whitespace-pre-wrap">{{ message.queryResponse.generatedSql }}</pre>
             </div>
           </Transition>
-        </template>
-      </UCard>
-      <p class="text-xs text-gray-400 mt-1 pl-1">{{ formattedTime }}</p>
+        </div>
+      </div>
+
+      <p class="text-xs text-gray-400 dark:text-gray-500 mt-1.5 pl-1">
+        {{ formattedTime }}
+      </p>
     </div>
   </div>
 </template>
 
 <style scoped>
+/* Animação de expansão do bloco SQL */
 .slide-down-enter-active,
 .slide-down-leave-active {
-  transition: all 0.2s ease;
+  transition: all 0.22s ease;
   overflow: hidden;
 }
 .slide-down-enter-from,
@@ -169,6 +245,6 @@ function handleDownload(format: ExportFormat) {
 .slide-down-enter-to,
 .slide-down-leave-from {
   opacity: 1;
-  max-height: 400px;
+  max-height: 500px;
 }
 </style>

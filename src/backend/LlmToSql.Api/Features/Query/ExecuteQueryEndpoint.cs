@@ -51,8 +51,16 @@ public static class ExecuteQueryEndpoint
             }
             catch (Exception ex)
             {
+                // Inclui o tipo da exceção no detail para facilitar o diagnóstico.
+                // Ex: "[NpgsqlException] Exception while reading from stream" indica problema de DB.
+                //     "[TaskCanceledException] ..." indica timeout do HttpClient da LLM.
+                //     "[HttpRequestException] ..." indica falha na chamada à LLM.
+                var detail = $"[{ex.GetType().Name}] {ex.Message}";
+                if (ex.InnerException is not null)
+                    detail += $" → [{ex.InnerException.GetType().Name}] {ex.InnerException.Message}";
+
                 return Results.Problem(
-                    detail: ex.Message,
+                    detail: detail,
                     statusCode: 500,
                     title: "Erro interno ao processar a consulta.");
             }

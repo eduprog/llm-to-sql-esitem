@@ -18,6 +18,7 @@ export function useChat() {
       timestamp: new Date()
     }
 
+    // Mensagem placeholder enquanto aguarda resposta
     const assistantMsg: ChatMessage = {
       id: crypto.randomUUID(),
       role: 'assistant',
@@ -31,17 +32,28 @@ export function useChat() {
     error.value = null
 
     try {
+      // Timeout de 10 minutos para o Ollama, que pode demorar bastante
       const response = await $fetch<QueryResponse>(`${apiBase}/api/query`, {
         method: 'POST',
         body: { question: question.trim() },
-        headers: { 'Content-Type': 'application/json' }
+        headers: { 'Content-Type': 'application/json' },
+        timeout: 600_000
       })
 
       assistantMsg.content = response.naturalLanguageResponse
       assistantMsg.queryResponse = response
       assistantMsg.loading = false
-    } catch (err: any) {
-      const message = err?.data?.error ?? err?.message ?? 'Erro ao processar sua consulta.'
+    } catch (err: unknown) {
+      // Backend ASP.NET retorna ProblemDetails: { detail, title, status }
+      // Fallback para message genérico caso não seja ProblemDetails
+      const anyErr = err as Record<string, any>
+      const message =
+        anyErr?.data?.detail ??
+        anyErr?.data?.message ??
+        anyErr?.data?.error ??
+        anyErr?.message ??
+        'Erro ao processar sua consulta.'
+
       assistantMsg.role = 'error'
       assistantMsg.content = message
       assistantMsg.loading = false
@@ -52,34 +64,24 @@ export function useChat() {
   }
 
   async function downloadExport(queryId: string, format: ExportFormat) {
-    const mimeMap: Record<ExportFormat, string> = {
-      pdf: 'application/pdf',
-      html: 'text/html',
-      markdown: 'text/markdown'
-    }
     const extMap: Record<ExportFormat, string> = {
       pdf: 'pdf',
       html: 'html',
       markdown: 'md'
     }
 
-    try {
-      const res = await fetch(`${apiBase}/api/export/${queryId}/${format}`)
-      if (!res.ok) throw new Error(`Erro ao exportar: ${res.statusText}`)
+    const res = await fetch(`${apiBase}/api/export/${queryId}/${format}`)
+    if (!res.ok) throw new Error(`Erro ao exportar: ${res.statusText}`)
 
-      const blob = await res.blob()
-      const url = URL.createObjectURL(blob)
-      const anchor = document.createElement('a')
-      anchor.href = url
-      anchor.download = `consulta-${queryId.slice(0, 8)}.${extMap[format]}`
-      document.body.appendChild(anchor)
-      anchor.click()
-      document.body.removeChild(anchor)
-      URL.revokeObjectURL(url)
-    } catch (err: any) {
-      console.error('Erro ao exportar:', err)
-      throw err
-    }
+    const blob = await res.blob()
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = `consulta-${queryId.slice(0, 8)}.${extMap[format]}`
+    document.body.appendChild(anchor)
+    anchor.click()
+    document.body.removeChild(anchor)
+    URL.revokeObjectURL(url)
   }
 
   function clearHistory() {

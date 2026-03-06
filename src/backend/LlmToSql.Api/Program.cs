@@ -54,12 +54,16 @@ builder.Services.AddMemoryCache();
 // HTTP client e serviços de infraestrutura
 // ---------------------------------------------------------------------------
 
-// Registra ILlmService com a implementação definida em Llm:Provider (Strategy Pattern)
+// Registra ILlmService com a implementação definida em Llm:Provider (Strategy Pattern).
+// O timeout é elevado pois LLMs locais (Ollama) podem levar minutos para responder
+// com schemas grandes — o default de 100s do HttpClient causaria "Exception while reading from stream".
 var llmProvider = builder.Configuration["Llm:Provider"] ?? "Anthropic";
 if (llmProvider.Equals("Ollama", StringComparison.OrdinalIgnoreCase))
-    builder.Services.AddHttpClient<ILlmService, OllamaLlmService>();
+    builder.Services.AddHttpClient<ILlmService, OllamaLlmService>(client =>
+        client.Timeout = TimeSpan.FromMinutes(10));
 else
-    builder.Services.AddHttpClient<ILlmService, AnthropicLlmService>();
+    builder.Services.AddHttpClient<ILlmService, AnthropicLlmService>(client =>
+        client.Timeout = TimeSpan.FromMinutes(3));
 
 builder.Services.AddScoped<DatabaseService>();
 builder.Services.AddScoped<SqlValidatorService>();

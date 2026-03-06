@@ -3,9 +3,21 @@ export default defineNuxtConfig({
 
   modules: ['@nuxt/ui'],
 
+  // CSS global — inclui @plugin para @tailwindcss/typography (Tailwind v4)
+  css: ['~/assets/css/main.css'],
+
   runtimeConfig: {
     public: {
-      apiBase: process.env.NUXT_PUBLIC_API_BASE ?? 'http://localhost:5000'
+      apiBase: ''
+    }
+  },
+
+  nitro: {
+    devProxy: {
+      '/api': {
+        target: 'http://localhost:60588/api',
+        changeOrigin: true
+      }
     }
   },
 

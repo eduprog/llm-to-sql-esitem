@@ -886,7 +886,7 @@ const _inlineRuntimeConfig = {
     }
   },
   "public": {
-    "apiBase": "http://localhost:5000"
+    "apiBase": ""
   },
   "icon": {
     "serverKnownCssClasses": []

@@ -1,16 +1,58 @@
 <script setup lang="ts">
+/**
+ * Página principal — layout estilo ChatGPT/Claude com:
+ * - Sidebar retrátil com histórico
+ * - Header fixo com badge "Somente Leitura", toggle sidebar, dark mode
+ * - Área de mensagens scrollável com estado inicial
+ * - Input fixo na base
+ */
 import type { ExportFormat } from '~/types'
 
 useHead({ title: 'LLM to SQL — Consulta Inteligente' })
 
 const { messages, loading, sendMessage, downloadExport, clearHistory } = useChat()
+const colorMode = useColorMode()
+const toast = useToast()
 
-const chatEndRef = ref<HTMLElement>()
-const historyRef = ref()
+// Referências de DOM e componentes
+const chatEndRef = ref<HTMLElement | null>(null)
+const historyRef = ref<{ refresh: () => void } | null>(null)
+
+// Estado da sidebar — aberta por padrão em desktop
 const sidebarOpen = ref(true)
 
-// Toast para feedback de exportação
-const toast = useToast()
+// Cards de exemplo para o estado inicial (grid 2 colunas)
+const exampleCards = [
+  {
+    icon: 'i-heroicons-shopping-cart',
+    label: 'Liste as 10 últimas vendas do cliente Eduardo Moreira'
+  },
+  {
+    icon: 'i-heroicons-chart-bar',
+    label: 'Qual o produto mais vendido no último mês?'
+  },
+  {
+    icon: 'i-heroicons-currency-dollar',
+    label: 'Mostre o faturamento total por cliente em 2025'
+  },
+  {
+    icon: 'i-heroicons-users',
+    label: 'Clientes com pedidos em aberto há mais de 30 dias'
+  }
+]
+
+// Alterna entre dark e light mode
+function toggleColorMode() {
+  colorMode.preference = colorMode.value === 'dark' ? 'light' : 'dark'
+}
+
+async function handleSend(question: string) {
+  await sendMessage(question)
+  // Atualiza o histórico na sidebar e rola para o fim
+  historyRef.value?.refresh()
+  await nextTick()
+  chatEndRef.value?.scrollIntoView({ behavior: 'smooth' })
+}
 
 async function handleDownload(id: string, format: ExportFormat) {
   const labels: Record<ExportFormat, string> = {
@@ -23,31 +65,20 @@ async function handleDownload(id: string, format: ExportFormat) {
     toast.add({
       title: 'Download iniciado',
       description: `Arquivo ${labels[format]} gerado com sucesso.`,
-      color: 'green',
+      color: 'success',
       icon: 'i-heroicons-check-circle'
     })
   } catch {
     toast.add({
       title: 'Erro ao exportar',
       description: 'Não foi possível gerar o arquivo. Tente novamente.',
-      color: 'red',
+      color: 'error',
       icon: 'i-heroicons-exclamation-circle'
     })
   }
 }
 
-async function handleSend(question: string) {
-  await sendMessage(question)
-  historyRef.value?.refresh()
-  await nextTick()
-  chatEndRef.value?.scrollIntoView({ behavior: 'smooth' })
-}
-
-function handleHistorySelect(question: string) {
-  handleSend(question)
-}
-
-// Scroll para o fim quando mensagens mudam
+// Rola para o fim quando novas mensagens chegam
 watch(messages, async () => {
   await nextTick()
   chatEndRef.value?.scrollIntoView({ behavior: 'smooth' })
@@ -56,99 +87,149 @@ watch(messages, async () => {
 
 <template>
   <div class="flex h-screen bg-gray-50 dark:bg-gray-950 overflow-hidden">
-    <!-- Sidebar — histórico -->
+
+    <!-- ======================= SIDEBAR ======================= -->
     <Transition name="sidebar">
       <aside
         v-if="sidebarOpen"
-        class="w-72 flex-shrink-0 bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-800 flex flex-col"
+        class="w-70 flex-shrink-0 bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-800 flex flex-col"
+        aria-label="Histórico de consultas"
       >
-        <ChatHistory ref="historyRef" @select="handleHistorySelect" />
+        <ChatHistory ref="historyRef" @select="handleSend" />
       </aside>
     </Transition>
 
-    <!-- Área principal -->
+    <!-- ======================= ÁREA PRINCIPAL ======================= -->
     <div class="flex flex-col flex-1 min-w-0">
-      <!-- Header -->
-      <header class="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 px-4 py-3 flex items-center gap-3">
+
+      <!-- HEADER -->
+      <header class="flex-shrink-0 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 px-4 py-3 flex items-center gap-3">
+        <!-- Toggle sidebar -->
         <UButton
-          :icon="sidebarOpen ? 'i-heroicons-sidebar' : 'i-heroicons-bars-3'"
+          :icon="sidebarOpen ? 'i-heroicons-chevron-left' : 'i-heroicons-bars-3'"
           variant="ghost"
-          color="gray"
+          color="neutral"
           size="sm"
+          :aria-label="sidebarOpen ? 'Fechar sidebar' : 'Abrir sidebar'"
           @click="sidebarOpen = !sidebarOpen"
         />
-        <div class="flex items-center gap-2 flex-1">
-          <UIcon name="i-heroicons-cpu-chip" class="text-primary w-5 h-5" />
-          <h1 class="font-semibold text-gray-900 dark:text-white">LLM to SQL</h1>
-          <UBadge label="Somente Leitura" color="green" variant="soft" size="xs" icon="i-heroicons-lock-closed" />
+
+        <!-- Logo + título + badge -->
+        <div class="flex items-center gap-2 flex-1 min-w-0">
+          <div class="w-8 h-8 rounded-lg bg-primary-100 dark:bg-primary-900/40 flex items-center justify-center flex-shrink-0">
+            <UIcon name="i-heroicons-circle-stack" class="w-4 h-4 text-primary-500" />
+          </div>
+          <h1 class="font-semibold text-gray-900 dark:text-white truncate">LLM to SQL</h1>
+          <UBadge
+            label="Somente Leitura"
+            color="success"
+            variant="soft"
+            size="xs"
+            icon="i-heroicons-lock-closed"
+            class="hidden sm:flex"
+          />
         </div>
-        <UButton
-          v-if="messages.length > 0"
-          icon="i-heroicons-trash"
-          variant="ghost"
-          color="gray"
-          size="sm"
-          label="Limpar chat"
-          @click="clearHistory"
-        />
-        <UColorModeButton size="sm" />
+
+        <!-- Ações do header -->
+        <div class="flex items-center gap-1">
+          <!-- Limpar chat — só aparece quando há mensagens -->
+          <Transition name="fade">
+            <UButton
+              v-if="messages.length > 0"
+              icon="i-heroicons-trash"
+              variant="ghost"
+              color="neutral"
+              size="sm"
+              label="Limpar"
+              class="hidden sm:flex"
+              aria-label="Limpar histórico do chat"
+              @click="clearHistory"
+            />
+          </Transition>
+
+          <!-- Toggle dark mode — usando useColorMode sem UColorModeButton (pode não existir no v3) -->
+          <UButton
+            :icon="colorMode.value === 'dark' ? 'i-heroicons-sun' : 'i-heroicons-moon'"
+            variant="ghost"
+            color="neutral"
+            size="sm"
+            :aria-label="colorMode.value === 'dark' ? 'Ativar modo claro' : 'Ativar modo escuro'"
+            @click="toggleColorMode"
+          />
+        </div>
       </header>
 
-      <!-- Mensagens -->
-      <main class="flex-1 overflow-y-auto px-4 py-6">
-        <!-- Estado inicial -->
-        <div v-if="messages.length === 0" class="flex flex-col items-center justify-center h-full text-center max-w-md mx-auto">
-          <div class="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center mb-4">
-            <UIcon name="i-heroicons-chat-bubble-left-right" class="text-primary w-8 h-8" />
-          </div>
-          <h2 class="text-xl font-semibold text-gray-900 dark:text-white mb-2">
-            Como posso ajudar?
-          </h2>
-          <p class="text-sm text-gray-500 dark:text-gray-400 leading-relaxed">
-            Faça perguntas em linguagem natural sobre seus dados.
-            A IA irá gerar e executar consultas SQL com acesso somente leitura.
-          </p>
-          <div class="mt-6 grid grid-cols-1 gap-2 w-full">
-            <UCard
-              v-for="example in [
-                'Liste as 10 últimas vendas do cliente Eduardo Moreira',
-                'Qual o produto mais vendido no último mês?',
-                'Mostre o faturamento total por cliente em 2025'
-              ]"
-              :key="example"
-              class="cursor-pointer hover:border-primary transition-colors text-left"
-              @click="handleSend(example)"
-            >
-              <div class="flex items-center gap-2">
-                <UIcon name="i-heroicons-sparkles" class="text-primary w-4 h-4 flex-shrink-0" />
-                <p class="text-sm text-gray-600 dark:text-gray-400">{{ example }}</p>
-              </div>
-            </UCard>
-          </div>
-        </div>
+      <!-- ÁREA DE MENSAGENS -->
+      <main class="flex-1 overflow-y-auto" aria-label="Conversa">
+        <div class="px-4 py-6">
 
-        <!-- Lista de mensagens -->
-        <div v-else class="max-w-3xl mx-auto">
-          <ChatMessage
-            v-for="msg in messages"
-            :key="msg.id"
-            :message="msg"
-            @download="handleDownload"
-          />
-          <div ref="chatEndRef" />
+          <!-- Estado inicial — sem mensagens -->
+          <div
+            v-if="messages.length === 0"
+            class="flex flex-col items-center justify-center min-h-[calc(100vh-200px)] text-center"
+          >
+            <!-- Ícone central -->
+            <div class="w-16 h-16 rounded-2xl bg-primary-100 dark:bg-primary-900/40 flex items-center justify-center mb-5 shadow-sm">
+              <UIcon name="i-heroicons-chat-bubble-left-right" class="w-8 h-8 text-primary-500" />
+            </div>
+
+            <h2 class="text-2xl font-semibold text-gray-900 dark:text-white mb-2">
+              Como posso ajudar?
+            </h2>
+            <p class="text-sm text-gray-500 dark:text-gray-400 leading-relaxed max-w-sm mb-8">
+              Faça perguntas em linguagem natural sobre seus dados.
+              A IA irá gerar e executar consultas SQL com acesso somente leitura.
+            </p>
+
+            <!-- Grid de sugestões 2x2 -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-xl">
+              <button
+                v-for="card in exampleCards"
+                :key="card.label"
+                type="button"
+                class="flex items-start gap-3 p-4 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-left hover:border-primary-400 dark:hover:border-primary-500 hover:shadow-sm transition-all cursor-pointer group"
+                @click="handleSend(card.label)"
+              >
+                <UIcon
+                  :name="card.icon"
+                  class="w-4 h-4 text-primary-500 flex-shrink-0 mt-0.5 group-hover:scale-110 transition-transform"
+                />
+                <p class="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
+                  {{ card.label }}
+                </p>
+              </button>
+            </div>
+          </div>
+
+          <!-- Lista de mensagens -->
+          <div v-else class="max-w-3xl mx-auto">
+            <ChatMessage
+              v-for="msg in messages"
+              :key="msg.id"
+              :message="msg"
+              @download="handleDownload"
+            />
+            <!-- Âncora para scroll automático -->
+            <div ref="chatEndRef" class="h-1" aria-hidden="true" />
+          </div>
+
         </div>
       </main>
 
-      <!-- Input -->
-      <ChatInput :loading="loading" @send="handleSend" />
+      <!-- INPUT FIXO NA BASE -->
+      <div class="flex-shrink-0">
+        <ChatInput :loading="loading" @send="handleSend" />
+      </div>
+
     </div>
   </div>
 </template>
 
 <style scoped>
+/* Animação da sidebar retrátil */
 .sidebar-enter-active,
 .sidebar-leave-active {
-  transition: all 0.25s ease;
+  transition: width 0.25s ease, opacity 0.25s ease;
   overflow: hidden;
 }
 .sidebar-enter-from,
@@ -158,7 +239,17 @@ watch(messages, async () => {
 }
 .sidebar-enter-to,
 .sidebar-leave-from {
-  width: 18rem;
+  width: 17.5rem;
   opacity: 1;
+}
+
+/* Fade suave para elementos que aparecem/desaparecem */
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.2s ease;
+}
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
 }
 </style>

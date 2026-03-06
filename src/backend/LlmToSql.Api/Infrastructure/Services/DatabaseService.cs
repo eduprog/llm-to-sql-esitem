@@ -2,6 +2,7 @@ using Dapper;
 using Microsoft.Extensions.Caching.Memory;
 using Npgsql;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace LlmToSql.Api.Infrastructure.Services;
 
@@ -29,40 +30,42 @@ public class DatabaseService(IConfiguration configuration, IMemoryCache cache, I
         if (cache.TryGetValue(SchemaCacheKey, out string? cached) && cached != null)
             return cached;
 
+        // Usa pg_catalog em vez de information_schema — até 100x mais rápido.
+        // O information_schema faz joins internos pesados em dezenas de system views
+        // e pode levar minutos em bases com muitas tabelas/constraints, causando timeout no Npgsql.
         const string schemaSql = """
             SELECT
-                t.table_name,
-                c.column_name,
-                c.data_type,
-                c.is_nullable,
-                CASE WHEN pk.column_name IS NOT NULL THEN 'YES' ELSE 'NO' END AS is_primary_key,
-                fk.foreign_table_name,
-                fk.foreign_column_name
-            FROM information_schema.tables t
-            JOIN information_schema.columns c
-                ON t.table_name = c.table_name AND t.table_schema = c.table_schema
+                cl.relname                                                AS table_name,
+                att.attname                                               AS column_name,
+                pg_catalog.format_type(att.atttypid, att.atttypmod)      AS data_type,
+                CASE WHEN att.attnotnull THEN 'NO' ELSE 'YES' END        AS is_nullable,
+                CASE WHEN pk.attnum IS NOT NULL THEN 'YES' ELSE 'NO' END AS is_primary_key,
+                fk_ref.relname                                            AS foreign_table_name,
+                fk_att.attname                                            AS foreign_column_name
+            FROM pg_catalog.pg_class cl
+            JOIN pg_catalog.pg_namespace ns
+                ON ns.oid = cl.relnamespace
+            JOIN pg_catalog.pg_attribute att
+                ON att.attrelid = cl.oid
+               AND att.attnum > 0
+               AND NOT att.attisdropped
             LEFT JOIN (
-                SELECT ku.table_name, ku.column_name
-                FROM information_schema.table_constraints tc
-                JOIN information_schema.key_column_usage ku
-                    ON tc.constraint_name = ku.constraint_name AND tc.table_schema = ku.table_schema
-                WHERE tc.constraint_type = 'PRIMARY KEY' AND tc.table_schema = 'public'
-            ) pk ON t.table_name = pk.table_name AND c.column_name = pk.column_name
-            LEFT JOIN (
-                SELECT
-                    kcu.table_name,
-                    kcu.column_name,
-                    ccu.table_name AS foreign_table_name,
-                    ccu.column_name AS foreign_column_name
-                FROM information_schema.table_constraints tc
-                JOIN information_schema.key_column_usage kcu
-                    ON tc.constraint_name = kcu.constraint_name AND tc.table_schema = kcu.table_schema
-                JOIN information_schema.constraint_column_usage ccu
-                    ON ccu.constraint_name = tc.constraint_name AND ccu.table_schema = tc.table_schema
-                WHERE tc.constraint_type = 'FOREIGN KEY' AND tc.table_schema = 'public'
-            ) fk ON t.table_name = fk.table_name AND c.column_name = fk.column_name
-            WHERE t.table_schema = 'public' AND t.table_type = 'BASE TABLE'
-            ORDER BY t.table_name, c.ordinal_position
+                SELECT ix.indrelid, unnest(ix.indkey) AS attnum
+                FROM pg_catalog.pg_index ix
+                WHERE ix.indisprimary
+            ) pk ON pk.indrelid = cl.oid AND pk.attnum = att.attnum
+            LEFT JOIN pg_catalog.pg_constraint con
+                ON con.conrelid = cl.oid
+               AND con.contype = 'f'
+               AND att.attnum = ANY(con.conkey)
+            LEFT JOIN pg_catalog.pg_class fk_ref
+                ON fk_ref.oid = con.confrelid
+            LEFT JOIN pg_catalog.pg_attribute fk_att
+                ON fk_att.attrelid = con.confrelid
+               AND fk_att.attnum = con.confkey[array_position(con.conkey, att.attnum)]
+            WHERE ns.nspname = 'public'
+              AND cl.relkind = 'r'
+            ORDER BY cl.relname, att.attnum
             """;
 
         await using var connection = new NpgsqlConnection(_connectionString);
@@ -82,35 +85,54 @@ public class DatabaseService(IConfiguration configuration, IMemoryCache cache, I
     /// <returns>Tupla com a lista de resultados como dicionários e a contagem de linhas retornadas.</returns>
     public async Task<(List<Dictionary<string, object?>> Results, long RowCount)> ExecuteReadOnlyQueryAsync(string sql)
     {
+        // Remove ponto-e-vírgula trailing que a LLM pode gerar ao final do SQL.
+        // Ex: "SELECT * FROM t;" + " LIMIT 1000" → SQL inválido no PostgreSQL.
+        sql = sql.TrimEnd(';', ' ', '\t', '\n', '\r');
+
+        // Adiciona LIMIT somente se a query não possuir um já declarado.
+        if (!Regex.IsMatch(sql, @"\bLIMIT\b", RegexOptions.IgnoreCase))
+            sql += "\nLIMIT 1000";
+
         await using var connection = new NpgsqlConnection(_connectionString);
         await connection.OpenAsync();
 
-        // Executa em transação somente-leitura para segurança adicional
-        await using var transaction = await connection.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
-        await using var cmd = new NpgsqlCommand("SET TRANSACTION READ ONLY", connection, transaction);
-        await cmd.ExecuteNonQueryAsync();
-
-        var results = new List<Dictionary<string, object?>>();
-
-        await using var queryCmd = new NpgsqlCommand(sql + " LIMIT 1000", connection, transaction);
-        await using var reader = await queryCmd.ExecuteReaderAsync();
-
-        var columns = Enumerable.Range(0, reader.FieldCount)
-            .Select(i => reader.GetName(i))
-            .ToList();
-
-        while (await reader.ReadAsync())
+        // Executa em transação somente-leitura para segurança adicional.
+        // O try/finally garante o rollback mesmo quando o reader lança exceção.
+        var transaction = await connection.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+        try
         {
-            var row = new Dictionary<string, object?>();
-            foreach (var col in columns)
-                row[col] = reader[col] is DBNull ? null : reader[col];
-            results.Add(row);
+            await using var cmd = new NpgsqlCommand("SET TRANSACTION READ ONLY", connection, transaction);
+            await cmd.ExecuteNonQueryAsync();
+
+            var results = new List<Dictionary<string, object?>>();
+
+            await using var queryCmd = new NpgsqlCommand(sql, connection, transaction);
+            await using var reader = await queryCmd.ExecuteReaderAsync();
+
+            var columns = Enumerable.Range(0, reader.FieldCount)
+                .Select(i => reader.GetName(i))
+                .ToList();
+
+            while (await reader.ReadAsync())
+            {
+                var row = new Dictionary<string, object?>();
+                foreach (var col in columns)
+                    row[col] = reader[col] is DBNull ? null : reader[col];
+                results.Add(row);
+            }
+
+            // Fecha o reader explicitamente antes do rollback para evitar
+            // "Exception while reading from stream" na disposição da transação.
+            await reader.CloseAsync();
+
+            logger.LogInformation("Query executada com sucesso. {RowCount} linha(s) retornada(s).", results.Count);
+            return (results, results.Count);
         }
-
-        await transaction.RollbackAsync();
-
-        logger.LogInformation("Query executada com sucesso. {RowCount} linha(s) retornada(s).", results.Count);
-        return (results, results.Count);
+        finally
+        {
+            await transaction.RollbackAsync();
+            await transaction.DisposeAsync();
+        }
     }
 
     /// <summary>
