@@ -18,8 +18,9 @@ const sqlVisible = ref(false)
 const copied = ref(false)
 
 // Renderiza o conteúdo markdown em HTML
+// marked.parseSync() garante retorno síncrono (evita cast forçado de Promise<string> no v15+)
 const renderedContent = computed(() =>
-  props.message.content ? (marked.parse(props.message.content) as string) : ''
+  props.message.content ? marked.parseSync(props.message.content) : ''
 )
 
 // Horário formatado da mensagem

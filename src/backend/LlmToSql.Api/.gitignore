@@ -1,0 +1,252 @@
+# =============================================================================
+# .gitignore — Backend ASP.NET Core 10 / .NET 10
+# Baseado no template oficial GitHub VisualStudio.gitignore
+# Ref: https://github.com/github/gitignore/blob/main/VisualStudio.gitignore
+# =============================================================================
+
+
+# ── Arquivos pessoais do Visual Studio ────────────────────────────────────────
+# Gerados por máquina — contêm caminhos absolutos e preferências do usuário.
+# Nunca são relevantes para outros desenvolvedores.
+*.rsuser          # Configurações de usuário ReSharper
+*.suo             # Solution User Options — posição de janelas, breakpoints locais, etc.
+*.user            # Configurações de projeto por usuário (ex: argumentos de linha de comando)
+*.userosscache
+*.sln.docstates
+*.userprefs       # MonoDevelop / Xamarin Studio
+
+
+# ── Resultados de build ────────────────────────────────────────────────────────
+# O MSBuild gera esses diretórios em CADA build. São artefatos efêmeros —
+# qualquer dev pode recriar com `dotnet build`. Nunca devem ser versionados.
+[Dd]ebug/         # build local sem otimizações
+[Dd]ebugPublic/
+[Rr]elease/       # build com otimizações (Release configuration)
+[Rr]eleases/
+x64/
+x86/
+[Ww][Ii][Nn]32/
+[Aa][Rr][Mm]/
+[Aa][Rr][Mm]64/
+[Aa][Rr][Mm]64[Ee][Cc]/
+bld/
+[Bb]in/           # binários compilados (.dll, .exe, .pdb de output)
+[Oo]bj/           # objetos intermediários do MSBuild (cache de compilação incremental)
+[Oo]ut/
+[Ll]og/
+[Ll]ogs/
+
+
+# ── Cache interno do Visual Studio ────────────────────────────────────────────
+# Diretório oculto criado pelo VS na raiz da solução.
+# Contém índice de símbolos, IntelliSense cache, Component Model cache.
+# Varia por máquina/versão do VS — nunca commitar.
+.vs/
+
+
+# ── Arquivos gerados pelo Visual Studio ───────────────────────────────────────
+Generated\ Files/     # pasta criada por designers visuais (WPF, XAML)
+[Tt]est[Rr]esult*/    # resultados de testes MSTest
+[Bb]uild[Ll]og.*      # logs de build
+*.trx                 # formato de resultado de teste do VS Test Explorer
+
+# NUnit
+*.VisualState.xml
+TestResult.xml
+nunit-*.xml
+
+# Approval Tests
+*.received.*
+
+# Build results ATL
+[Dd]ebugPS/
+[Rr]eleasePS/
+dlldata.c
+
+# Benchmark DotNet
+BenchmarkDotNet.Artifacts/
+
+
+# ── .NET Core / .NET 5+ ───────────────────────────────────────────────────────
+# Arquivos de lock de versão legados (substituídos pelo PackageReference no .csproj)
+project.lock.json
+project.fragment.lock.json
+
+# Pasta de artefatos do MSBuild Artifacts output path (SDK-style projects)
+artifacts/
+
+
+# ── Scaffolding ASP.NET ────────────────────────────────────────────────────────
+ScaffoldingReadMe.txt
+
+
+# ── Arquivos compilados intermediários do Visual C++ ─────────────────────────
+# Irrelevantes para projetos C# puro, mas mantidos por segurança caso
+# haja projetos C++ mistos na solução.
+*_i.c
+*_p.c
+*_h.h
+*.ilk
+*.obj
+*.iobj
+*.pch
+*.pdb             # Program Debug Database — gerado durante build, não o de símbolos publicado
+*.ipdb
+*.pgc
+*.pgd
+*.rsp
+!Directory.Build.rsp   # EXCEÇÃO: configura defaults de build por diretório — deve ser commitado
+*.sbr
+*.tlb
+*.tli
+*.tlh
+*.tmp
+*.tmp_proj
+*_wpftmp.csproj
+*.log
+*.tlog
+*.vspscc
+*.vssscc
+.builds
+*.pidb
+*.svclog
+*.scc
+
+
+# ── Cache Visual C++ ─────────────────────────────────────────────────────────
+ipch/
+*.aps
+*.ncb
+*.opendb
+*.opensdf
+*.sdf
+*.cachefile
+*.VC.db
+*.VC.VC.opendb
+
+
+# ── Profiler do Visual Studio ─────────────────────────────────────────────────
+*.psess
+*.vsp
+*.vspx
+*.sap
+
+
+# ── ReSharper ─────────────────────────────────────────────────────────────────
+# Configurações do plugin ReSharper são por-usuário e por-máquina.
+# A exceção são as DotSettings COMPARTILHADAS (sem .user) que configuram
+# style de código da equipe — essas devem ser commitadas.
+_ReSharper*/
+*.[Rr]e[Ss]harper
+*.DotSettings.user    # configurações pessoais do ReSharper (não commitar)
+# NOTA: *.DotSettings (sem .user) deve ser commitado — são as regras da equipe
+
+
+# ── Cobertura de código ────────────────────────────────────────────────────────
+# Gerados por Coverlet, dotnet-coverage, NCrunch, etc.
+coverage*.json
+coverage*.xml
+coverage*.info
+*.coverage
+*.coveragexml
+_NCrunch_*
+.NCrunch_*
+.*crunch*.local.xml
+nCrunchTemp_*
+
+
+# ── NuGet ─────────────────────────────────────────────────────────────────────
+# Pacotes NuGet são restaurados automaticamente pelo MSBuild (Package Restore).
+# Nunca commitar — podem ter centenas de MB.
+*.nupkg                  # pacote NuGet compilado
+*.snupkg                 # pacote de símbolos NuGet
+**/[Pp]ackages/*         # pasta packages/ (estilo antigo, pré-PackageReference)
+!**/[Pp]ackages/build/   # EXCEÇÃO: targets MSBuild dentro de packages/
+*.nuget.props
+*.nuget.targets
+
+
+# ── Publish ───────────────────────────────────────────────────────────────────
+# Artefatos de publicação do Visual Studio / Web Deploy.
+# O pipeline CI/CD gera esses — não devem ser versionados.
+publish/
+*.[Pp]ublish.xml
+*.azurePubxml
+*.pubxml                 # perfis de publicação (podem conter connection strings)
+*.publishproj
+PublishScripts/
+
+
+# ── SQL Server ────────────────────────────────────────────────────────────────
+# Arquivos de banco de dados locais (LocalDB, SQL Server Express).
+# Cada dev tem sua instância local.
+*.mdf                    # Master Data File
+*.ldf                    # Log Data File
+*.ndf                    # Secondary Data File
+
+
+# ── Outros artefatos gerados ──────────────────────────────────────────────────
+ClientBin/
+~$*
+*~
+*.dbmdl
+*.dbproj.schemaview
+*.jfm
+*.pfx                    # certificados — NUNCA commitar (contêm chave privada)
+*.publishsettings
+orleans.codegen.cs
+FakesAssemblies/
+MigrationBackup/         # backup gerado pelo conversor Package Reference do VS 2017
+_UpgradeReport_Files/
+Backup*/
+UpgradeLog*.XML
+UpgradeLog*.htm
+ServiceFabricBackup/
+BundleArtifacts/
+*.binlog                 # MSBuild Binary Log (diagnóstico de build)
+healthchecksdb           # BeatPulse temp database
+
+
+# ── Windows Installer ─────────────────────────────────────────────────────────
+*.cab
+*.msi
+*.msix
+*.msm
+*.msp
+
+
+# ── VS Code ───────────────────────────────────────────────────────────────────
+# IMPORTANTE: ignora tudo em .vscode/ MAS permite arquivos de configuração
+# do PROJETO (não pessoais). Esses arquivos devem ser commitados para que
+# toda a equipe compartilhe o mesmo setup de debug, tasks e extensões.
+#
+# ATENÇÃO — ordem importa no git:
+#   1. ".vscode/*"         → ignora todo o conteúdo
+#   2. "!.vscode/X"        → re-inclui arquivos específicos
+#   3. Não repetir ".vscode/" depois das exceções (quebraria as negações)
+.vscode/*
+!.vscode/settings.json    # preferências do workspace (formatação, tema, etc.)
+!.vscode/tasks.json       # tasks de build/test do VS Code
+!.vscode/launch.json      # configurações de debug (Chrome, Edge, Node, .NET)
+!.vscode/extensions.json  # extensões recomendadas para o projeto
+*.code-workspace          # workspace multi-root — pessoal, não commitar
+
+# JetBrains Rider
+*.sln.iml
+.idea/                    # configurações do Rider/IntelliJ — pessoais, não commitar
+
+# Local History (extensão do VS Code)
+.history/
+.vshistory/               # VS History
+
+
+# ── Variáveis de ambiente / Segredos ──────────────────────────────────────────
+# ATENÇÃO: o appsettings.json DESTE PROJETO contém a API key da Anthropic.
+# Em produção, use User Secrets (`dotnet user-secrets`) ou variáveis de ambiente
+# para não expor credenciais no repositório.
+# Padrão recomendado para ignorar overrides de ambiente:
+# appsettings.Development.json   ← sobrescreve appsettings.json em dev
+# appsettings.Production.json    ← sobrescreve em produção
+#appsettings.Development.json
+appsettings.Production.json
+#appsettings.Staging.json

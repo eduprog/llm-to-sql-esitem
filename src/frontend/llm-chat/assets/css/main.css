@@ -1,2 +1,16 @@
-/* Plugin de tipografia do Tailwind v4 para as classes prose funcionarem */
+/*
+ * Entry point CSS para Tailwind v4 + Nuxt UI v3
+ *
+ * ORDEM OBRIGATÓRIA no Nuxt UI v3:
+ *   1. @import "tailwindcss"   — injeta todo o sistema de utilidades Tailwind v4
+ *   2. @import "@nuxt/ui"      — injeta o tema/design tokens e estilos dos componentes
+ *   3. @plugin ...             — plugins adicionais (ex: typography) DEPOIS dos imports base
+ *
+ * Sem os dois primeiros imports, nenhuma classe Tailwind (flex, bg-*, text-*, etc.)
+ * é gerada e a página fica completamente sem estilo.
+ */
+@import "tailwindcss";
+@import "@nuxt/ui";
+
+/* Plugin de tipografia — ativa as classes prose usadas no ChatMessage para renderizar Markdown */
 @plugin "@tailwindcss/typography";

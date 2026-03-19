@@ -14,8 +14,12 @@ export default defineNuxtConfig({
 
   nitro: {
     devProxy: {
+      // IMPORTANTE: target deve ser só o host:porta.
+      // O Nitro usa h3.proxyRequest que faz joinURL(target, requestPath).
+      // Com target 'http://localhost:60588/api' e request '/api/query',
+      // resultaria em '/api/api/query' (404). Sem o path, fica correto: '/api/query'.
       '/api': {
-        target: 'http://localhost:60588/api',
+        target: 'http://localhost:60588',
         changeOrigin: true
       }
     }

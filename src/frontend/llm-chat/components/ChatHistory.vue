@@ -1,11 +1,20 @@
 <script setup lang="ts">
 /**
- * ChatHistory — Sidebar com histórico de consultas vindas da API.
- * Expõe o método `refresh` para que o pai possa atualizar após nova mensagem.
+ * ChatHistory — Sidebar com histórico de consultas da API.
+ * Expõe `refresh` para o pai chamar após nova mensagem enviada.
+ *
+ * Por que onMounted + $fetch em vez de useFetch?
+ * ─────────────────────────────────────────────
+ * useFetch com server:false agenda a execução via o sistema de hooks do Nuxt
+ * (nuxtApp._asyncDataPromises). Em componentes aninhados (não pages), esse hook
+ * pode não disparar na hidratação dependendo do contexto SSR. onMounted garante
+ * execução cliente-only, determinística, sem depender do ciclo de data fetching
+ * do Nuxt. $fetch (ofetch) usa a variável NUXT_PUBLIC_API_BASE configurada no
+ * .env, resultando em: http://localhost:60588/api/history?page=1&pageSize=50
  */
 
 const config = useRuntimeConfig()
-const apiBase = config.public.apiBase
+const apiBase = config.public.apiBase   // valor: http://localhost:60588 (do .env)
 
 const emit = defineEmits<{ select: [question: string] }>()
 
@@ -17,26 +26,44 @@ interface HistoryItem {
   executionTimeMs: number
 }
 
-const { data: history, refresh, pending } = await useFetch<HistoryItem[]>(
-  `${apiBase}/api/history?pageSize=30`,
-  { default: () => [] }
-)
+const history  = ref<HistoryItem[]>([])
+const pending  = ref(false)
+const fetchError = ref<string | null>(null)
 
-// Formata a data de criação para exibição localizada
-function formatDate(dateStr: string): string {
-  return new Date(dateStr).toLocaleDateString('pt-BR', {
-    day: '2-digit',
-    month: '2-digit',
-    year: '2-digit'
-  })
+async function refresh() {
+  pending.value   = true
+  fetchError.value = null
+  try {
+    const data = await $fetch<HistoryItem[]>(`${apiBase}/api/history`, {
+      query: { page: 1, pageSize: 50 }   // parâmetros explícitos → auto-encoded pelo ofetch
+    })
+    history.value = data
+  } catch (err: any) {
+    // ofetch lança FetchError com .data contendo o ProblemDetails do ASP.NET
+    fetchError.value =
+      err?.data?.detail ??
+      err?.data?.title  ??
+      err?.message      ??
+      'Erro ao carregar histórico.'
+  } finally {
+    pending.value = false
+  }
 }
 
-defineExpose({ refresh })
+onMounted(refresh)          // dispara imediatamente após o componente montar no DOM
+defineExpose({ refresh })   // permite historyRef.value?.refresh() a partir do pai
+
+function formatDate(dateStr: string): string {
+  return new Date(dateStr).toLocaleDateString('pt-BR', {
+    day: '2-digit', month: '2-digit', year: '2-digit'
+  })
+}
 </script>
 
 <template>
   <div class="flex flex-col h-full">
-    <!-- Cabeçalho da sidebar -->
+
+    <!-- Cabeçalho -->
     <div class="px-4 py-3 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between flex-shrink-0">
       <div class="flex items-center gap-2">
         <UIcon name="i-heroicons-clock" class="w-4 h-4 text-gray-500 dark:text-gray-400" />
@@ -49,31 +76,40 @@ defineExpose({ refresh })
         color="neutral"
         :loading="pending"
         aria-label="Atualizar histórico"
-        @click="() => refresh()"
+        @click="refresh"
       />
     </div>
 
-    <!-- Lista de itens -->
+    <!-- Lista -->
     <div class="flex-1 overflow-y-auto p-2 space-y-1">
-      <!-- Skeletons de loading — elementos separados para evitar conflito de v-if/v-for -->
+
+      <!-- Loading -->
       <template v-if="pending">
         <USkeleton v-for="i in 6" :key="`skel-${i}`" class="h-14 rounded-lg" />
       </template>
 
-      <!-- Estado vazio -->
+      <!-- Erro -->
       <div
-        v-else-if="!history?.length"
+        v-else-if="fetchError"
+        class="flex flex-col items-center justify-center py-10 px-4 text-center gap-3"
+      >
+        <UIcon name="i-heroicons-exclamation-triangle" class="w-6 h-6 text-red-400" />
+        <p class="text-xs text-red-400 leading-relaxed">{{ fetchError }}</p>
+        <UButton size="xs" variant="ghost" color="neutral" label="Tentar novamente" @click="refresh" />
+      </div>
+
+      <!-- Vazio -->
+      <div
+        v-else-if="!history.length"
         class="flex flex-col items-center justify-center py-10 px-4 text-center"
       >
         <div class="w-10 h-10 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center mb-3">
           <UIcon name="i-heroicons-inbox" class="w-5 h-5 text-gray-400" />
         </div>
-        <p class="text-xs text-gray-400 leading-relaxed">
-          Nenhuma consulta realizada ainda.
-        </p>
+        <p class="text-xs text-gray-400 leading-relaxed">Nenhuma consulta realizada ainda.</p>
       </div>
 
-      <!-- Itens do histórico -->
+      <!-- Itens -->
       <button
         v-for="item in history"
         :key="item.id"
@@ -84,7 +120,6 @@ defineExpose({ refresh })
           <p class="text-xs text-gray-700 dark:text-gray-300 line-clamp-2 flex-1 leading-relaxed">
             {{ item.question }}
           </p>
-          <!-- Ícone vermelho para consultas que falharam -->
           <UIcon
             v-if="!item.success"
             name="i-heroicons-exclamation-circle"
@@ -98,6 +133,7 @@ defineExpose({ refresh })
           {{ item.executionTimeMs }}ms
         </p>
       </button>
+
     </div>
   </div>
 </template>

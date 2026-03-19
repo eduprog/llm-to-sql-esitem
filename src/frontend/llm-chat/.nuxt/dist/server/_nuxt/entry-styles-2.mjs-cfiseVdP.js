@@ -1,5 +1,0 @@
-const virtual_nuxt_D_3A_2Ftrab_2Festudos_2Fdotnet_2FllmToSqlEsitem_2Fsrc_2Ffrontend_2FllmChat_2F_nuxt_2FnuxtFontsGlobal = "";
-export {
-  virtual_nuxt_D_3A_2Ftrab_2Festudos_2Fdotnet_2FllmToSqlEsitem_2Fsrc_2Ffrontend_2FllmChat_2F_nuxt_2FnuxtFontsGlobal as default
-};
-//# sourceMappingURL=entry-styles-2.mjs-cfiseVdP.js.map
