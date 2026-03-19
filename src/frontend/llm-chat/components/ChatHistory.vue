@@ -34,7 +34,7 @@ async function refresh() {
   pending.value   = true
   fetchError.value = null
   try {
-    const data = await $fetch<HistoryItem[]>(`${apiBase}/api/history`, {
+    const data = await $fetch<HistoryItem[]>(`${apiBase}/history`, {
       query: { page: 1, pageSize: 50 }   // parâmetros explícitos → auto-encoded pelo ofetch
     })
     history.value = data

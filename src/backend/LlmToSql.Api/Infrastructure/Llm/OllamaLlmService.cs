@@ -40,6 +40,7 @@ public sealed class OllamaLlmService(
         string databaseSchema,
         CancellationToken cancellationToken = default)
     {
+        logger.LogInformation("Gerando SQL para pergunta: {Question}", question);
         var systemPrompt = $"""
             Você é um especialista em PostgreSQL. Sua função é gerar APENAS consultas SELECT de leitura com base em perguntas em linguagem natural.
 
@@ -57,7 +58,7 @@ public sealed class OllamaLlmService(
             8. O banco de dados postgreSQL pode conter tabelas com nomes e colunas em português, então preste atenção ao schema fornecido
             9. Case sensitive: use os nomes de tabelas e colunas exatamente como estão no schema
             """;
-
+        logger.LogDebug("Enviando prompt para Ollama: {Prompt}", systemPrompt);
         var response = await CallOllamaAsync(systemPrompt, question, cancellationToken);
         var sql = response.Trim();
 

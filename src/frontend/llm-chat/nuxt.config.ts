@@ -1,6 +1,11 @@
 export default defineNuxtConfig({
   devtools: { enabled: true },
 
+  sourcemap: {
+    server: true,
+    client: true
+  },
+
   modules: ['@nuxt/ui'],
 
   // CSS global — inclui @plugin para @tailwindcss/typography (Tailwind v4)

@@ -50,7 +50,7 @@ export function useChat() {
     try {
       // Timeout de 10 minutos para LLMs locais (Ollama pode demorar)
       // URL: /api/query → proxiado pelo Nitro devProxy para http://localhost:60588/api/query
-      const response = await $fetch<QueryResponse>(`${apiBase}/api/query`, {
+      const response = await $fetch<QueryResponse>(`${apiBase}/query`, {
         method: 'POST',
         body: { question: question.trim() },
         headers: { 'Content-Type': 'application/json' },
@@ -91,7 +91,7 @@ export function useChat() {
       markdown: 'md'
     }
 
-    const res = await fetch(`${apiBase}/api/export/${queryId}/${format}`)
+    const res = await fetch(`${apiBase}/export/${queryId}/${format}`)
     if (!res.ok) throw new Error(`Erro ao exportar: ${res.statusText}`)
 
     const blob = await res.blob()
