@@ -54,6 +54,8 @@ public sealed class OllamaLlmService(
             5. Limit de 1000 linhas será aplicado automaticamente
             6. Use aliases descritivos nas colunas quando necessário
             7. Se a pergunta não puder ser respondida com os dados disponíveis, retorne: ERRO: <motivo>
+            8. O banco de dados postgreSQL pode conter tabelas com nomes e colunas em português, então preste atenção ao schema fornecido
+            9. Case sensitive: use os nomes de tabelas e colunas exatamente como estão no schema
             """;
 
         var response = await CallOllamaAsync(systemPrompt, question, cancellationToken);
