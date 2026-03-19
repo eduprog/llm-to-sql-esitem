@@ -1,0 +1,34 @@
+feat(backend): melhorar prompts LLM e configurar ambiente local
+
+Aprimora os system prompts do Anthropic e Ollama com duas regras adicionais
+para lidar corretamente com bancos PostgreSQL em português:
+
+- Instrui o LLM a respeitar nomes de tabelas/colunas em português conforme
+  o schema fornecido
+- Reforça case-sensitive: usar os identificadores exatamente como estão
+  no schema, sem alterações de capitalização
+
+Configurações locais atualizadas em appsettings.json:
+- Connection string: banco alterado para `autocom_licenciamento`
+- Provider LLM: Ollama → Anthropic
+- Model: claude-haiku-4-5-20251001 (mais rápido/econômico para consultas SQL)
+- MaxTokens: 4096 → 2048
+- CORS: adicionadas origens localhost:3001 e localhost:3002
+
+⚠️  ATENÇÃO: appsettings.json contém ApiKey real da Anthropic.
+    NÃO commitar este arquivo diretamente em repositórios públicos.
+    Use `dotnet user-secrets` ou variável de ambiente ANTHROPIC__APIKEY em produção.
+
+Arquivos a incluir no commit:
+  src/backend/LlmToSql.Api/Infrastructure/Llm/AnthropicLlmService.cs
+  src/backend/LlmToSql.Api/Infrastructure/Llm/OllamaLlmService.cs
+
+Arquivo a NÃO commitar (contém segredo):
+  src/backend/LlmToSql.Api/appsettings.json
+
+Comando sugerido:
+  git add src/backend/LlmToSql.Api/Infrastructure/Llm/AnthropicLlmService.cs \
+          src/backend/LlmToSql.Api/Infrastructure/Llm/OllamaLlmService.cs
+  git commit -m "feat(backend): melhorar prompts LLM para suporte a schemas PostgreSQL em português"
+
+Co-Authored-By: Claude Sonnet 4.6 <noreply@anthropic.com>

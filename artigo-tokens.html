@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Entendendo Tokens em LLMs — Guia Prático</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --bg2: #1a1d27;
+      --bg3: #22263a;
+      --border: #2e3350;
+      --accent: #7c6af7;
+      --accent2: #5eead4;
+      --accent3: #f59e0b;
+      --danger: #ef4444;
+      --success: #22c55e;
+      --text: #e2e8f0;
+      --text-muted: #94a3b8;
+      --font: 'Segoe UI', system-ui, sans-serif;
+      --mono: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 16px;
+      line-height: 1.7;
+    }
+
+    /* ── HERO ── */
+    .hero {
+      background: linear-gradient(135deg, #1a1d27 0%, #0f1117 50%, #1a1d27 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 80px 24px 60px;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+    .hero::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(ellipse 80% 50% at 50% -20%, rgba(124,106,247,0.15), transparent);
+      pointer-events: none;
+    }
+    .hero-badge {
+      display: inline-block;
+      background: rgba(124,106,247,0.15);
+      border: 1px solid rgba(124,106,247,0.3);
+      color: #a78bfa;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      padding: 6px 16px;
+      border-radius: 999px;
+      margin-bottom: 24px;
+    }
+    .hero h1 {
+      font-size: clamp(28px, 5vw, 52px);
+      font-weight: 800;
+      line-height: 1.15;
+      margin-bottom: 20px;
+      background: linear-gradient(135deg, #e2e8f0 0%, #a78bfa 50%, #5eead4 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .hero p {
+      font-size: clamp(15px, 2vw, 19px);
+      color: var(--text-muted);
+      max-width: 640px;
+      margin: 0 auto;
+    }
+
+    /* ── LAYOUT ── */
+    .container {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 48px 24px 80px;
+    }
+
+    /* ── SECTIONS ── */
+    section {
+      margin-bottom: 64px;
+    }
+    .section-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 8px;
+    }
+    h2 {
+      font-size: clamp(20px, 3vw, 28px);
+      font-weight: 700;
+      margin-bottom: 20px;
+      color: #f1f5f9;
+    }
+    h3 {
+      font-size: 18px;
+      font-weight: 600;
+      color: #cbd5e1;
+      margin: 28px 0 12px;
+    }
+    p { color: var(--text-muted); margin-bottom: 16px; }
+    strong { color: var(--text); }
+
+    /* ── CARD ── */
+    .card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      margin-bottom: 20px;
+    }
+    .card-title {
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 12px;
+    }
+
+    /* ── TOKEN VISUALIZER ── */
+    .token-line {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin: 16px 0;
+      font-family: var(--mono);
+      font-size: 14px;
+    }
+    .tok {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-weight: 600;
+      transition: transform .15s;
+      cursor: default;
+    }
+    .tok:hover { transform: translateY(-2px); }
+    .tok-a { background: rgba(124,106,247,0.2); border: 1px solid rgba(124,106,247,0.4); color: #a78bfa; }
+    .tok-b { background: rgba(94,234,212,0.15); border: 1px solid rgba(94,234,212,0.35); color: #5eead4; }
+    .tok-c { background: rgba(245,158,11,0.15); border: 1px solid rgba(245,158,11,0.35); color: #fbbf24; }
+    .tok-d { background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.35); color: #f87171; }
+    .tok-e { background: rgba(34,197,94,0.15); border: 1px solid rgba(34,197,94,0.35); color: #4ade80; }
+    .tok-sp { background: rgba(148,163,184,0.1); border: 1px solid rgba(148,163,184,0.2); color: #64748b; }
+
+    .token-count-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(124,106,247,0.12);
+      border: 1px solid rgba(124,106,247,0.25);
+      border-radius: 8px;
+      padding: 6px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #a78bfa;
+      margin-top: 12px;
+    }
+
+    /* ── INFO BOX ── */
+    .info-box {
+      border-radius: 10px;
+      padding: 18px 22px;
+      margin: 20px 0;
+      border-left: 3px solid;
+    }
+    .info-box.blue {
+      background: rgba(59,130,246,0.08);
+      border-color: #3b82f6;
+    }
+    .info-box.purple {
+      background: rgba(124,106,247,0.08);
+      border-color: var(--accent);
+    }
+    .info-box.amber {
+      background: rgba(245,158,11,0.08);
+      border-color: var(--accent3);
+    }
+    .info-box.green {
+      background: rgba(34,197,94,0.08);
+      border-color: var(--success);
+    }
+    .info-box.red {
+      background: rgba(239,68,68,0.08);
+      border-color: var(--danger);
+    }
+    .info-box p { margin: 0; }
+
+    /* ── CODE BLOCK ── */
+    pre {
+      background: #0d1117;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 13.5px;
+      line-height: 1.6;
+      margin: 16px 0;
+    }
+    .kw  { color: #ff79c6; }
+    .fn  { color: #50fa7b; }
+    .str { color: #f1fa8c; }
+    .num { color: #bd93f9; }
+    .cm  { color: #6272a4; font-style: italic; }
+    .col { color: #8be9fd; }
+    .tbl { color: #ffb86c; }
+
+    /* ── TABLE ── */
+    .table-wrap { overflow-x: auto; border-radius: 10px; border: 1px solid var(--border); margin: 20px 0; }
+    table { width: 100%; border-collapse: collapse; }
+    thead th {
+      background: var(--bg3);
+      color: var(--text);
+      font-weight: 700;
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: .5px;
+      padding: 14px 18px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    tbody td {
+      padding: 13px 18px;
+      border-bottom: 1px solid rgba(46,51,80,0.5);
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover td { background: rgba(255,255,255,0.02); }
+    .highlight-row td { background: rgba(124,106,247,0.07) !important; color: var(--text); }
+    .price-cell { font-family: var(--mono); color: var(--accent2); font-weight: 600; }
+
+    /* ── FLOW DIAGRAM ── */
+    .flow {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0;
+      align-items: stretch;
+      margin: 24px 0;
+    }
+    .flow-step {
+      flex: 1;
+      min-width: 140px;
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 0;
+      padding: 20px 16px;
+      text-align: center;
+      position: relative;
+    }
+    .flow-step:first-child { border-radius: 10px 0 0 10px; }
+    .flow-step:last-child { border-radius: 0 10px 10px 0; }
+    .flow-step + .flow-step { border-left: none; }
+    .flow-step .step-icon { font-size: 28px; margin-bottom: 8px; }
+    .flow-step .step-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+    .flow-step .step-desc { font-size: 12px; color: var(--text-muted); }
+    .flow-step .step-tokens {
+      display: inline-block;
+      margin-top: 8px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+    }
+    .tok-input { background: rgba(124,106,247,0.2); color: #a78bfa; }
+    .tok-output { background: rgba(94,234,212,0.15); color: #5eead4; }
+
+    /* ── METER ── */
+    .meter { margin: 24px 0; }
+    .meter-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+    .meter-label { font-size: 13px; color: var(--text-muted); min-width: 90px; text-align: right; }
+    .meter-bar-wrap { flex: 1; background: var(--bg3); border-radius: 6px; height: 14px; overflow: hidden; }
+    .meter-bar { height: 100%; border-radius: 6px; transition: width .5s ease; }
+    .meter-val { font-size: 13px; font-weight: 700; min-width: 60px; font-family: var(--mono); }
+
+    /* ── COST CARD ── */
+    .cost-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      margin: 20px 0;
+    }
+    .cost-card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      text-align: center;
+    }
+    .cost-card .label { font-size: 12px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+    .cost-card .value { font-size: 26px; font-weight: 800; font-family: var(--mono); }
+    .cost-card .sub { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+    .cost-card.purple .value { color: #a78bfa; }
+    .cost-card.teal .value { color: #5eead4; }
+    .cost-card.amber .value { color: #fbbf24; }
+    .cost-card.green .value { color: #4ade80; }
+
+    /* ── CHAT BUBBLE ── */
+    .chat-demo { display: flex; flex-direction: column; gap: 16px; margin: 20px 0; }
+    .bubble {
+      max-width: 88%;
+      padding: 14px 18px;
+      border-radius: 14px;
+      font-size: 14px;
+      line-height: 1.6;
+      position: relative;
+    }
+    .bubble-user {
+      align-self: flex-end;
+      background: rgba(124,106,247,0.18);
+      border: 1px solid rgba(124,106,247,0.3);
+      color: var(--text);
+    }
+    .bubble-ai {
+      align-self: flex-start;
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .bubble-tag {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 6px;
+    }
+    .tag-user { color: #a78bfa; }
+    .tag-ai { color: #5eead4; }
+    .bubble-tokens {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255,255,255,0.07);
+      font-size: 12px;
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .btok { font-weight: 700; }
+    .btok.in { color: #a78bfa; }
+    .btok.out { color: #5eead4; }
+
+    /* ── DIVIDER ── */
+    .divider {
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--border), transparent);
+      margin: 48px 0;
+    }
+
+    /* ── TIP ── */
+    .tip {
+      background: rgba(34,197,94,0.07);
+      border: 1px solid rgba(34,197,94,0.2);
+      border-radius: 10px;
+      padding: 16px 20px;
+      font-size: 14px;
+      color: #86efac;
+      margin: 16px 0;
+    }
+    .tip strong { color: #4ade80; }
+
+    /* ── FOOTER ── */
+    footer {
+      text-align: center;
+      padding: 40px 24px;
+      border-top: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+
+    @media (max-width: 600px) {
+      .flow { flex-direction: column; }
+      .flow-step { border-radius: 0; border-left: 1px solid var(--border) !important; border-top: none; }
+      .flow-step:first-child { border-radius: 10px 10px 0 0; border-top: 1px solid var(--border); }
+      .flow-step:last-child { border-radius: 0 0 10px 10px; }
+      .meter-label { min-width: 70px; font-size: 11px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-badge">Guia Técnico — LLMs &amp; Tokenização</div>
+  <h1>O que são Tokens<br/>e quanto custam?</h1>
+  <p>Entenda como os modelos de linguagem "leem" o texto, com exemplos práticos de SQL, conversas e cálculo de custos reais.</p>
+</div>
+
+<div class="container">
+
+  <!-- 1. O QUE É UM TOKEN -->
+  <section>
+    <div class="section-label">Fundamentos</div>
+    <h2>O que é um Token?</h2>
+
+    <p>Um <strong>token</strong> não é uma palavra, não é um caractere — é um <em>fragmento de texto</em> que o modelo usa como unidade básica de processamento. Pense como se o texto fosse quebrado em "peças de lego" antes de entrar no modelo.</p>
+
+    <p>A maioria dos modelos modernos (incluindo Claude) usa um algoritmo chamado <strong>Byte Pair Encoding (BPE)</strong>. Ele aprende, durante o treinamento, quais sequências de caracteres aparecem com frequência e as agrupa em tokens únicos.</p>
+
+    <div class="info-box purple">
+      <p><strong>Regra prática:</strong> Em inglês, 1 token ≈ 4 caracteres ou ¾ de palavra. Em português, o ratio é um pouco pior: ~1 token ≈ 3–3,5 caracteres, pois há mais prefixos/sufixos e acentuação.</p>
+    </div>
+
+    <h3>Visualizando a tokenização na prática</h3>
+    <p>Veja como a frase abaixo é dividida em tokens (cada cor = 1 token):</p>
+
+    <div class="card">
+      <div class="card-title" style="color:var(--text-muted)">Frase: "Quais clientes compraram acima de 5000 reais?"</div>
+      <div class="token-line">
+        <span class="tok tok-a">Qu</span><span class="tok tok-b">ais</span>
+        <span class="tok tok-sp">▪</span>
+        <span class="tok tok-c">clientes</span>
+        <span class="tok tok-sp">▪</span>
+        <span class="tok tok-d">comp</span><span class="tok tok-e">r</span><span class="tok tok-a">aram</span>
+        <span class="tok tok-sp">▪</span>
+        <span class="tok tok-b">acima</span>
+        <span class="tok tok-sp">▪</span>
+        <span class="tok tok-c">de</span>
+        <span class="tok tok-sp">▪</span>
+        <span class="tok tok-d">500</span><span class="tok tok-e">0</span>
+        <span class="tok tok-sp">▪</span>
+        <span class="tok tok-a">reais</span>
+        <span class="tok tok-b">?</span>
+      </div>
+      <div class="token-count-badge">≈ 13 tokens · ▪ = espaço (também é um token)</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title" style="color:var(--text-muted)">Palavra "banco_de_dados" tokenizada:</div>
+      <div class="token-line">
+        <span class="tok tok-a">banco</span>
+        <span class="tok tok-b">_de</span>
+        <span class="tok tok-c">_dados</span>
+      </div>
+      <div class="token-count-badge">3 tokens — sublinhados e prefixos são agrupados</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title" style="color:var(--text-muted)">Número "12345678" tokenizado:</div>
+      <div class="token-line">
+        <span class="tok tok-a">123</span>
+        <span class="tok tok-b">456</span>
+        <span class="tok tok-c">78</span>
+      </div>
+      <div class="token-count-badge">3 tokens — números longos são quebrados em grupos</div>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- 2. INPUT vs OUTPUT -->
+  <section>
+    <div class="section-label">Arquitetura de Cobrança</div>
+    <h2>Input Tokens vs Output Tokens</h2>
+
+    <p>O que você <strong>envia</strong> ao modelo e o que ele <strong>gera como resposta</strong> são cobrados separadamente — e com preços diferentes. O output é sempre mais caro, pois requer mais computação (o modelo gera um token de cada vez).</p>
+
+    <div class="flow">
+      <div class="flow-step">
+        <div class="step-icon">💬</div>
+        <div class="step-label">Sua Pergunta</div>
+        <div class="step-desc">Texto digitado pelo usuário</div>
+        <span class="step-tokens tok-input">INPUT</span>
+      </div>
+      <div class="flow-step">
+        <div class="step-icon">📐</div>
+        <div class="step-label">System Prompt</div>
+        <div class="step-desc">Instruções + Schema do banco</div>
+        <span class="step-tokens tok-input">INPUT</span>
+      </div>
+      <div class="flow-step">
+        <div class="step-icon">🧠</div>
+        <div class="step-label">Processamento</div>
+        <div class="step-desc">O modelo "pensa"</div>
+        <span class="step-tokens" style="background:rgba(148,163,184,0.1);color:#64748b">GRÁTIS</span>
+      </div>
+      <div class="flow-step">
+        <div class="step-icon">⚡</div>
+        <div class="step-label">SQL Gerado</div>
+        <div class="step-desc">Resposta do modelo</div>
+        <span class="step-tokens tok-output">OUTPUT</span>
+      </div>
+      <div class="flow-step">
+        <div class="step-icon">📝</div>
+        <div class="step-label">Formatação</div>
+        <div class="step-desc">Resposta em linguagem natural</div>
+        <span class="step-tokens tok-output">OUTPUT</span>
+      </div>
+    </div>
+
+    <div class="info-box amber">
+      <p><strong>Importante:</strong> No seu sistema LLM-to-SQL, cada consulta faz <em>2 chamadas</em> ao modelo: uma para gerar o SQL e outra para formatar os resultados em linguagem natural. Os tokens são cobrados nas duas chamadas separadamente.</p>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- 3. EXEMPLO SQL REAL -->
+  <section>
+    <div class="section-label">Exemplo Prático — SQL</div>
+    <h2>Anatomia de uma Consulta no seu Sistema</h2>
+
+    <p>Vamos dissecar uma consulta real que poderia acontecer no seu projeto <strong>LLM-to-SQL</strong>. Veja exatamente quantos tokens cada parte consome:</p>
+
+    <h3>Chamada 1 — Gerar o SQL</h3>
+
+    <div class="card">
+      <div class="card-title" style="color:#a78bfa">↑ INPUT enviado ao Claude Haiku</div>
+
+      <p style="font-size:13px;color:var(--text-muted);margin-bottom:8px"><strong style="color:#f1f5f9">System Prompt</strong> (instruções fixas do seu backend):</p>
+      <pre><span class="cm">Você é um especialista em PostgreSQL. Converta a pergunta do usuário
+em uma query SQL SELECT válida, usando o schema abaixo.
+REGRAS: apenas SELECT, nunca INSERT/UPDATE/DELETE/DROP.
+Retorne apenas o SQL, sem explicações.</span>
+
+<span class="cm">SCHEMA DO BANCO:</span>
+<span class="col">tabela</span>: clientes (<span class="col">id</span>, <span class="col">nome</span>, <span class="col">email</span>, <span class="col">cidade</span>, <span class="col">created_at</span>)
+<span class="col">tabela</span>: pedidos  (<span class="col">id</span>, <span class="col">cliente_id</span> FK, <span class="col">valor</span>, <span class="col">status</span>, <span class="col">created_at</span>)
+<span class="col">tabela</span>: produtos  (<span class="col">id</span>, <span class="col">nome</span>, <span class="col">preco</span>, <span class="col">estoque</span>)
+<span class="col">tabela</span>: itens_pedido (<span class="col">id</span>, <span class="col">pedido_id</span> FK, <span class="col">produto_id</span> FK, <span class="col">qtd</span>, <span class="col">preco_unit</span>)</pre>
+
+      <p style="font-size:13px;color:var(--text-muted);margin-bottom:8px"><strong style="color:#f1f5f9">Pergunta do usuário:</strong></p>
+      <pre><span class="str">"Quais os 5 clientes que mais gastaram no último mês?"</span></pre>
+
+      <div class="meter">
+        <div class="meter-row">
+          <span class="meter-label">System prompt</span>
+          <div class="meter-bar-wrap"><div class="meter-bar" style="width:75%;background:linear-gradient(90deg,#7c6af7,#a78bfa)"></div></div>
+          <span class="meter-val" style="color:#a78bfa">~380 tok</span>
+        </div>
+        <div class="meter-row">
+          <span class="meter-label">Schema banco</span>
+          <div class="meter-bar-wrap"><div class="meter-bar" style="width:55%;background:linear-gradient(90deg,#7c6af7,#a78bfa)"></div></div>
+          <span class="meter-val" style="color:#a78bfa">~280 tok</span>
+        </div>
+        <div class="meter-row">
+          <span class="meter-label">Pergunta</span>
+          <div class="meter-bar-wrap"><div class="meter-bar" style="width:12%;background:linear-gradient(90deg,#7c6af7,#a78bfa)"></div></div>
+          <span class="meter-val" style="color:#a78bfa">~14 tok</span>
+        </div>
+      </div>
+      <div class="token-count-badge">Total INPUT Chamada 1: ≈ 674 tokens</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title" style="color:#5eead4">↓ OUTPUT gerado pelo Claude Haiku</div>
+      <pre><span class="kw">SELECT</span>
+    <span class="tbl">c</span>.<span class="col">nome</span>,
+    <span class="tbl">c</span>.<span class="col">email</span>,
+    <span class="fn">SUM</span>(<span class="tbl">p</span>.<span class="col">valor</span>) <span class="kw">AS</span> <span class="col">total_gasto</span>
+<span class="kw">FROM</span> <span class="tbl">clientes</span> <span class="col">c</span>
+<span class="kw">JOIN</span> <span class="tbl">pedidos</span> <span class="col">p</span> <span class="kw">ON</span> <span class="tbl">p</span>.<span class="col">cliente_id</span> = <span class="tbl">c</span>.<span class="col">id</span>
+<span class="kw">WHERE</span> <span class="tbl">p</span>.<span class="col">created_at</span> >= <span class="fn">DATE_TRUNC</span>(<span class="str">'month'</span>, <span class="fn">NOW</span>())
+  <span class="kw">AND</span> <span class="tbl">p</span>.<span class="col">status</span> = <span class="str">'concluido'</span>
+<span class="kw">GROUP BY</span> <span class="tbl">c</span>.<span class="col">id</span>, <span class="tbl">c</span>.<span class="col">nome</span>, <span class="tbl">c</span>.<span class="col">email</span>
+<span class="kw">ORDER BY</span> total_gasto <span class="kw">DESC</span>
+<span class="kw">LIMIT</span> <span class="num">5</span>;</pre>
+      <div class="token-count-badge" style="background:rgba(94,234,212,0.12);border-color:rgba(94,234,212,0.25);color:#5eead4">Total OUTPUT Chamada 1: ≈ 95 tokens</div>
+    </div>
+
+    <h3>Chamada 2 — Formatar a Resposta</h3>
+
+    <div class="card">
+      <div class="card-title" style="color:#a78bfa">↑ INPUT da segunda chamada</div>
+      <pre><span class="cm">System: Formate os resultados de forma clara em pt-BR usando Markdown.
+Pergunta: "Quais os 5 clientes que mais gastaram no último mês?"
+SQL executado: SELECT c.nome, c.email, SUM(p.valor)...
+Resultados (5 linhas):
+[{"nome":"João Silva","email":"joao@...","total_gasto":15420.00},
+ {"nome":"Maria Costa","email":"maria@...","total_gasto":12800.50},
+ ...]</span></pre>
+      <div class="token-count-badge">Total INPUT Chamada 2: ≈ 520 tokens</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title" style="color:#5eead4">↓ OUTPUT da segunda chamada (resposta que você vê)</div>
+      <pre><span class="cm">## Top 5 Clientes por Faturamento — Mês Atual
+
+| # | Cliente       | Email          | Total Gasto    |
+|---|---------------|----------------|----------------|
+| 1 | João Silva    | joao@...       | R$ 15.420,00   |
+| 2 | Maria Costa   | maria@...      | R$ 12.800,50   |
+...
+
+**João Silva** lidera com R$ 15.420,00 em compras no mês atual,
+representando 18% do faturamento total do período.</span></pre>
+      <div class="token-count-badge" style="background:rgba(94,234,212,0.12);border-color:rgba(94,234,212,0.25);color:#5eead4">Total OUTPUT Chamada 2: ≈ 180 tokens</div>
+    </div>
+
+    <h3>Resumo desta consulta</h3>
+    <div class="cost-grid">
+      <div class="cost-card purple">
+        <div class="label">Input Total</div>
+        <div class="value">1.194</div>
+        <div class="sub">tokens de entrada</div>
+      </div>
+      <div class="cost-card teal">
+        <div class="label">Output Total</div>
+        <div class="value">275</div>
+        <div class="sub">tokens de saída</div>
+      </div>
+      <div class="cost-card amber">
+        <div class="label">Custo Haiku</div>
+        <div class="value">$0.0021</div>
+        <div class="sub">por consulta</div>
+      </div>
+      <div class="cost-card green">
+        <div class="label">Com $5</div>
+        <div class="value">~2.380</div>
+        <div class="sub">consultas possíveis</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- 4. EXEMPLO DESTA CONVERSA -->
+  <section>
+    <div class="section-label">Exemplo Real — Esta Conversa</div>
+    <h2>Quantos tokens esta nossa troca consumiu?</h2>
+
+    <p>Vamos estimar os tokens desta conversa específica. Cada mensagem que você enviou + cada resposta que eu dei = tokens cobrados.</p>
+
+    <div class="chat-demo">
+
+      <div class="bubble bubble-user">
+        <div class="bubble-tag tag-user">Você — Mensagem 1</div>
+        onde eu consigo a minha apikey para configurar meu appsettings.json para te usar
+        <div class="bubble-tokens">
+          <span class="btok in">Input: ~22 tokens</span>
+        </div>
+      </div>
+
+      <div class="bubble bubble-ai">
+        <div class="bubble-tag tag-ai">Claude — Resposta 1</div>
+        Você pode obter sua API key da Anthropic em: console.anthropic.com/settings/keys ... [instruções de 5 passos]
+        <div class="bubble-tokens">
+          <span class="btok in">Input (contexto): ~22 tok</span>
+          <span class="btok out">Output: ~120 tok</span>
+        </div>
+      </div>
+
+      <div class="bubble bubble-user">
+        <div class="bubble-tag tag-user">Você — Mensagem 2</div>
+        a minha assinatura atual do claude me da direito a usar api? ou nao?
+        <div class="bubble-tokens">
+          <span class="btok in">Input: ~142 tokens (contexto acumulado)</span>
+        </div>
+      </div>
+
+      <div class="bubble bubble-ai">
+        <div class="bubble-tag tag-ai">Claude — Resposta 2</div>
+        Não. A assinatura do Claude (claude.ai) é separada do acesso à API... [tabela + explicação]
+        <div class="bubble-tokens">
+          <span class="btok in">Input (contexto): ~142 tok</span>
+          <span class="btok out">Output: ~200 tok</span>
+        </div>
+      </div>
+
+      <div class="bubble bubble-user">
+        <div class="bubble-tag tag-user">Você — Mensagem 3 (análise de código)</div>
+        como dotnet senior e postgresql dba senior... analise meu codigo e me fale se tem como eu usar o claude ai para esta finalidade...
+        <div class="bubble-tokens">
+          <span class="btok in">Input: ~64.000 tokens (análise completa do codebase!)</span>
+        </div>
+      </div>
+
+      <div class="bubble bubble-ai">
+        <div class="bubble-tag tag-ai">Claude — Resposta 3</div>
+        Análise Direta... Não tem jeito de usar o Claude.ai (interface web)... [análise técnica completa]
+        <div class="bubble-tokens">
+          <span class="btok in">Input: ~64.000 tok</span>
+          <span class="btok out">Output: ~400 tok</span>
+        </div>
+      </div>
+
+      <div class="bubble bubble-user">
+        <div class="bubble-tag tag-user">Você — Mensagem atual (este artigo)</div>
+        monte um artigo bem elaborado em html responsivo... quantos tokens temos aqui de consumo...
+        <div class="bubble-tokens">
+          <span class="btok in">Input: ~65.000 tokens (todo contexto acumulado)</span>
+        </div>
+      </div>
+
+      <div class="bubble bubble-ai">
+        <div class="bubble-tag tag-ai">Claude — Esta resposta (artigo HTML)</div>
+        [Este artigo completo em HTML]
+        <div class="bubble-tokens">
+          <span class="btok in">Input: ~65.000 tok</span>
+          <span class="btok out">Output: ~3.500 tok (este HTML)</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="info-box amber">
+      <p><strong>Atenção ao contexto acumulado!</strong> Em conversas longas, <em>todo o histórico anterior</em> é reenviado como input a cada mensagem. É por isso que a análise do seu código custou ~64.000 tokens de input de uma vez — o subagente leu todos os arquivos do projeto.</p>
+    </div>
+
+    <h3>Total estimado desta conversa</h3>
+    <div class="cost-grid">
+      <div class="cost-card purple">
+        <div class="label">Input Total</div>
+        <div class="value">~130k</div>
+        <div class="sub">tokens (contexto acumulado)</div>
+      </div>
+      <div class="cost-card teal">
+        <div class="label">Output Total</div>
+        <div class="value">~4.220</div>
+        <div class="sub">tokens gerados</div>
+      </div>
+      <div class="cost-card amber">
+        <div class="label">Custo estimado</div>
+        <div class="value">~$0.12</div>
+        <div class="sub">no Sonnet 4.6</div>
+      </div>
+      <div class="cost-card green">
+        <div class="label">No Haiku</div>
+        <div class="value">~$0.02</div>
+        <div class="sub">muito mais barato</div>
+      </div>
+    </div>
+
+    <div class="info-box blue">
+      <p><strong>Nota:</strong> Estou rodando no Claude Sonnet 4.6 (o modelo do Claude Code), que é mais caro que o Haiku. No <strong>seu sistema LLM-to-SQL</strong>, usando Haiku sem contexto acumulado de conversa, cada consulta ao banco será muito mais barata — ~$0.002.</p>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- 5. TABELA DE PREÇOS -->
+  <section>
+    <div class="section-label">Referência de Preços</div>
+    <h2>Tabela Comparativa — Modelos Anthropic</h2>
+    <p>Preços por <strong>milhão de tokens</strong> (MTok). Para calcular o custo de uma consulta, divida seus tokens por 1.000.000 e multiplique pelo preço.</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Modelo</th>
+            <th>Input / MTok</th>
+            <th>Output / MTok</th>
+            <th>Velocidade</th>
+            <th>Ideal para</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="highlight-row">
+            <td><strong>claude-haiku-4-5</strong></td>
+            <td class="price-cell">$0.80</td>
+            <td class="price-cell">$4.00</td>
+            <td>⚡ Muito rápido</td>
+            <td>SQL simples, produção</td>
+          </tr>
+          <tr>
+            <td>claude-sonnet-4-6</td>
+            <td class="price-cell">$3.00</td>
+            <td class="price-cell">$15.00</td>
+            <td>🚀 Rápido</td>
+            <td>SQL complexo, análises</td>
+          </tr>
+          <tr>
+            <td>claude-opus-4-6</td>
+            <td class="price-cell">$15.00</td>
+            <td class="price-cell">$75.00</td>
+            <td>🐢 Mais lento</td>
+            <td>Raciocínio avançado</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="tip">
+      <strong>Recomendação:</strong> Para o seu sistema LLM-to-SQL, o <strong>claude-haiku-4-5-20251001</strong> é a escolha ideal. A tarefa de converter linguagem natural em SQL é bem estruturada e não requer o poder do Opus ou Sonnet. Com $5 de créditos você terá centenas a milhares de consultas.
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- 6. CÁLCULO MANUAL -->
+  <section>
+    <div class="section-label">Fórmula Prática</div>
+    <h2>Como calcular o custo de uma consulta</h2>
+
+    <div class="card">
+      <div class="card-title" style="color:var(--accent2)">Fórmula</div>
+      <pre><span class="cm">Custo = (Input_tokens / 1_000_000 × preço_input)
+      + (Output_tokens / 1_000_000 × preço_output)</span>
+
+<span class="cm">-- Exemplo com Haiku e uma consulta típica:</span>
+<span class="cm">-- Input: 1.200 tokens, Output: 300 tokens</span>
+
+Custo = (1200 / 1_000_000 × 0.80) + (300 / 1_000_000 × 4.00)
+      = 0.00096 + 0.0012
+      = <span class="num">$0.00216</span> por consulta
+
+<span class="cm">-- Com $5 de créditos:</span>
+Consultas = 5 / 0.00216 ≈ <span class="num">2.315 consultas</span></pre>
+    </div>
+
+    <h3>Estimativas por cenário</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Cenário</th>
+            <th>Input (tok)</th>
+            <th>Output (tok)</th>
+            <th>Custo/consulta</th>
+            <th>Com $5</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Schema pequeno (4 tabelas)</td>
+            <td>800</td>
+            <td>200</td>
+            <td class="price-cell">$0.0014</td>
+            <td>~3.500 consultas</td>
+          </tr>
+          <tr class="highlight-row">
+            <td><strong>Schema médio (15 tabelas)</strong></td>
+            <td>1.500</td>
+            <td>350</td>
+            <td class="price-cell">$0.0026</td>
+            <td>~1.900 consultas</td>
+          </tr>
+          <tr>
+            <td>Schema grande (50+ tabelas)</td>
+            <td>4.000</td>
+            <td>500</td>
+            <td class="price-cell">$0.0052</td>
+            <td>~960 consultas</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="info-box green">
+      <p><strong>Dica de otimização:</strong> O seu sistema já usa cache de schema por 10 minutos. Se você tem um banco muito grande, considere enviar apenas as tabelas relevantes para a pergunta. Isso pode reduzir o custo em 50-70% em bancos com muitas tabelas.</p>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- 7. RESUMO FINAL -->
+  <section>
+    <div class="section-label">Conclusão</div>
+    <h2>Resumo dos conceitos</h2>
+
+    <div class="card">
+      <div class="card-title" style="color:#a78bfa">O que você aprendeu</div>
+      <ul style="color:var(--text-muted);padding-left:20px;line-height:2">
+        <li><strong style="color:var(--text)">Token</strong> = fragmento de texto (não é palavra, não é caractere)</li>
+        <li><strong style="color:var(--text)">Em português</strong>, ~1 token ≈ 3–4 caracteres</li>
+        <li><strong style="color:var(--text)">Input tokens</strong> = tudo que você envia (pergunta + sistema + schema + histórico)</li>
+        <li><strong style="color:var(--text)">Output tokens</strong> = o que o modelo gera (SQL + resposta formatada)</li>
+        <li><strong style="color:var(--text)">Output é sempre mais caro</strong> que input (5x no Haiku)</li>
+        <li><strong style="color:var(--text)">Contexto acumulado</strong> = conversas longas ficam caras pois todo histórico é reenviado</li>
+        <li><strong style="color:var(--text)">Seu sistema</strong> faz 2 chamadas por consulta (gerar SQL + formatar resultado)</li>
+        <li><strong style="color:var(--text)">Com $5 + Haiku</strong> você tem ~1.900 consultas em um banco de porte médio</li>
+      </ul>
+    </div>
+  </section>
+
+</div>
+
+<footer>
+  Gerado por Claude Sonnet 4.6 · Projeto LLM-to-SQL · Março 2026
+</footer>
+
+</body>
+</html>
